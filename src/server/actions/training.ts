@@ -491,6 +491,10 @@ export type StartPreview = {
   remainingAfter: number;
   unpaidBefore: number;
   unpaidAfter: number;
+  /** Past group sessions the change would create (0050); 0 when none or before 0050 is applied. */
+  backfillSessions: number;
+  /** Other open members of the group whose balance those sessions would change. */
+  backfillOthers: number;
 };
 
 type OwnMembership = { m: Record<string, unknown> & { id: string; group_id: string; athlete_id: string; start_date: string }; group: { id: string; starts_on: string | null } };
@@ -552,8 +556,26 @@ async function callPreview(
       remainingAfter: row.remaining_after,
       unpaidBefore: row.unpaid_before,
       unpaidAfter: row.unpaid_after,
+      ...(await callBackfillPreview(supabase, membershipId, date)),
     },
   };
+}
+
+/** What a start-day change would create in the group (migration 0050). Missing function = nothing to show. */
+async function callBackfillPreview(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  membershipId: string,
+  date: string,
+): Promise<{ backfillSessions: number; backfillOthers: number }> {
+  const { data, error } = await supabase.rpc("preview_member_backfill", { p_member: membershipId, p_date: date });
+  if (error) {
+    if (!["PGRST202", "42883"].includes(error.code ?? "")) {
+      console.error("[training] preview_member_backfill failed", { code: error.code, message: error.message });
+    }
+    return { backfillSessions: 0, backfillOthers: 0 };
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { sessions_to_create?: number; other_members_affected?: number } | null;
+  return { backfillSessions: row?.sessions_to_create ?? 0, backfillOthers: row?.other_members_affected ?? 0 };
 }
 
 export async function previewMemberStartDate(

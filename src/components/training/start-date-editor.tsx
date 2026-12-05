@@ -123,6 +123,12 @@ export function StartDateEditor({
                 {t("previewConsumed", { before: preview.consumedBefore, after: preview.consumedAfter })} ·{" "}
                 {t("previewRemaining", { before: preview.remainingBefore, after: preview.remainingAfter })}
                 {preview.unpaidAfter > 0 && <> · {t("previewOwes", { count: preview.unpaidAfter })}</>}
+                {preview.backfillSessions > 0 && (
+                  <span className="mt-1 block text-warning">
+                    {t("previewBackfill", { count: preview.backfillSessions })}
+                    {preview.backfillOthers > 0 && <> {t("previewBackfillOthers", { count: preview.backfillOthers })}</>}
+                  </span>
+                )}
               </span>
             ) : null}
           </p>
