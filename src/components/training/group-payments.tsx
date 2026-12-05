@@ -5,7 +5,7 @@ import { ConfirmRejectButtons, RecordPaymentForm, VoidButton } from "@/component
 import { StartDateEditor } from "@/components/training/start-date-editor";
 import { MemberTermsEditor } from "@/components/training/member-terms-editor";
 import type { PriceMode } from "@/lib/training/terms";
-import { cairoToday, formatYmd } from "@/lib/training/dates";
+import { cairoToday } from "@/lib/training/dates";
 
 type Billing = {
   athlete_id: string;
@@ -165,9 +165,6 @@ export async function GroupPayments({
             </Badge>
           )}
         </div>
-        {ms?.start_date && (
-          <p className="text-xs text-muted-foreground">{t("startsFrom", { date: formatYmd(ms.start_date, locale) })}</p>
-        )}
         {isSpecial && terms && (
           <>
             <Badge variant="default">

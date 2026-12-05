@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { addToGroup } from "@/server/actions/training";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { RemoveMemberButton } from "@/components/training/remove-member-button";
 import { StartDateEditor } from "@/components/training/start-date-editor";
-import { cairoToday, formatYmd, startBounds } from "@/lib/training/dates";
+import { cairoToday, startBounds } from "@/lib/training/dates";
 
 export type CardAthlete = { id: string; name: string; email: string | null; phone: string | null };
 export type CardMembership = { id: string; groupName: string; startDate?: string | null; startsOn?: string | null };
@@ -26,7 +26,6 @@ export function AthleteGroupCard({
   today?: string;
 }) {
   const today = todayProp ?? cairoToday();
-  const locale = useLocale();
   const t = useTranslations("training");
   const c = useTranslations("coach");
   const [pending, start] = useTransition();
@@ -68,40 +67,25 @@ export function AthleteGroupCard({
         {memberships.length === 0 ? (
           <p className="text-sm text-muted-foreground">{c("noGroupsYet")}</p>
         ) : (
-          <ul className="flex flex-wrap items-center gap-2">
+          <ul className="space-y-2">
             {memberships.map((m) => (
-              <li
-                key={m.id}
-                className="flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-full border border-border bg-muted/50 ps-3 text-sm"
-              >
-                <span className="min-w-0 break-words py-1">
-                  {m.groupName}
-                  {m.startDate && (
-                    <span className="block text-xs text-muted-foreground">
-                      {t("startsFrom", { date: formatYmd(m.startDate, locale) })}
-                    </span>
-                  )}
-                </span>
-                <RemoveMemberButton membershipId={m.id} label={c("removeFromGroup", { group: m.groupName })} compact />
+              <li key={m.id} className="min-w-0 space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 break-words text-sm font-medium">{m.groupName}</span>
+                  <RemoveMemberButton membershipId={m.id} label={c("removeFromGroup", { group: m.groupName })} compact />
+                </div>
+                {m.startDate && (
+                  <StartDateEditor
+                    membershipId={m.id}
+                    current={m.startDate}
+                    today={today}
+                    groupStartsOn={m.startsOn}
+                    ariaLabel={t("editStartDateFor", { group: m.groupName })}
+                  />
+                )}
               </li>
             ))}
           </ul>
-        )}
-        {memberships.some((m) => m.startDate) && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {memberships.map((m) =>
-              m.startDate ? (
-                <StartDateEditor
-                  key={m.id}
-                  membershipId={m.id}
-                  current={m.startDate}
-                  today={today}
-                  groupStartsOn={m.startsOn}
-                  label={t("editStartDateFor", { group: m.groupName })}
-                />
-              ) : null,
-            )}
-          </div>
         )}
       </div>
 

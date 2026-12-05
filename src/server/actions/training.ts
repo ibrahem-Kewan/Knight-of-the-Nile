@@ -412,6 +412,22 @@ const memberDbError = (code?: string, message?: string): string => {
   return code === "42501" ? "errForbidden" : code === "22023" || code === "23514" ? "errInvalid" : "errGeneric";
 };
 
+/**
+ * Pages live under app/[locale]/..., so a locale-less path ("/coach/athletes") matches nothing. Revalidate every page that
+ * shows a membership's start day, session balance or payment state, for all locales.
+ */
+function revalidateMembershipViews() {
+  for (const path of [
+    "/[locale]/coach/athletes",
+    "/[locale]/coach/groups/[id]",
+    "/[locale]/coach/groups/[id]/sessions/[sessionId]",
+    "/[locale]/athlete/training",
+    "/[locale]/coach",
+  ]) {
+    revalidatePath(path, "page");
+  }
+}
+
 export async function addToGroup(groupId: string, athleteId: string, startDate?: string): Promise<Res> {
   const me = await requireRole(["coach"]);
   if (!UUID_RE.test(groupId) || !UUID_RE.test(athleteId)) return { error: "errInvalid" };
@@ -463,10 +479,7 @@ export async function addToGroup(groupId: string, athleteId: string, startDate?:
     return { error: memberDbError(error.code, error.message) };
   }
 
-  revalidatePath("/coach/athletes");
-  revalidatePath(`/coach/groups/${groupId}`);
-  revalidatePath("/coach/groups/[id]", "page");
-  revalidatePath("/athlete/training");
+  revalidateMembershipViews();
   return { ok: true };
 }
 
@@ -584,11 +597,7 @@ export async function setMemberStartDate(membershipId: string, date: string, rea
     return { error: memberDbError(error.code, error.message) };
   }
 
-  revalidatePath("/coach/athletes");
-  revalidatePath("/coach/groups/[id]", "page");
-  revalidatePath("/coach/groups/[id]/sessions/[sessionId]", "page");
-  revalidatePath("/athlete/training");
-  revalidatePath("/coach");
+  revalidateMembershipViews();
   return { ok: true };
 }
 
@@ -625,6 +634,7 @@ export async function removeFromGroup(membershipId: string): Promise<Res> {
 
   revalidatePath("/coach/athletes");
   revalidatePath(`/coach/groups/${m.group_id}`);
+  revalidateMembershipViews();
   return { ok: true };
 }
 
