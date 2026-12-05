@@ -4,9 +4,27 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 import { roleHome } from "@/config/roles";
-import { confirmRedirectTo } from "@/server/actions/email-confirmation";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-export type ActionState = { error?: string; confirmEmail?: string } | undefined;
+export type ActionState = { error?: string } | undefined;
+
+/** Marks a legacy unconfirmed account as confirmed (server only, service role). */
+async function confirmLegacyAccount(email: string): Promise<boolean> {
+  try {
+    const admin = createAdminClient();
+    const { data: row } = await admin.from("profiles").select("id").eq("email", email.trim().toLowerCase()).maybeSingle();
+    if (!row) return false;
+    const { error } = await admin.auth.admin.updateUserById(row.id, { email_confirm: true });
+    if (error) {
+      console.error("[login] legacy confirm failed", error.status, error.code ?? error.message);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("[login] legacy confirm threw", e);
+    return false;
+  }
+}
 
 export async function loginAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = loginSchema.safeParse({
@@ -16,12 +34,16 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
   if (!parsed.success) return { error: "errLoginInvalid" };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) {
-    // Registered but the confirmation link was never opened → tell the user, don't fail silently.
-    if (error.code === "email_not_confirmed") return { error: "errEmailNotConfirmed" };
-    return { error: "errLoginFailed" };
+  let { error } = await supabase.auth.signInWithPassword(parsed.data);
+
+  // Accounts created before e-mail confirmation was dropped may still be "unconfirmed". GoTrue
+  // only reports this after the password was verified, so confirm the account and retry once.
+  if (error?.code === "email_not_confirmed") {
+    if (await confirmLegacyAccount(parsed.data.email)) {
+      ({ error } = await supabase.auth.signInWithPassword(parsed.data));
+    }
   }
+  if (error) return { error: "errLoginFailed" };
 
   const {
     data: { user },
@@ -75,70 +97,42 @@ export async function registerAction(_prev: ActionState, formData: FormData): Pr
     if (!coach) return { error: "errCoachRequired" };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  // No e-mail confirmation at sign-up: the account is created already confirmed and the user is
+  // signed in right away. E-mails are only used for password reset (and other mail-only flows).
+  // The profile + pending coach request are written by handle_new_user() (migration 0046) from
+  // user_metadata. The service role is used only here, after the input was validated above.
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.createUser({
     email: parsed.data.email,
     password: parsed.data.password,
-    options: {
-      emailRedirectTo: await confirmRedirectTo(),
-      // Saved by the handle_new_user() trigger (migration 0046) — works even without a session.
-      data: {
-        first_name: parsed.data.firstName,
-        last_name: parsed.data.lastName,
-        phone: parsed.data.phone,
-        registration_type: parsed.data.registrationType,
-        coach_id: coachId,
-      },
+    email_confirm: true,
+    user_metadata: {
+      first_name: parsed.data.firstName,
+      last_name: parsed.data.lastName,
+      phone: parsed.data.phone,
+      registration_type: parsed.data.registrationType,
+      coach_id: coachId,
     },
   });
   if (error) {
-    // The email already has an account (pending coach approval or not): no second registration.
-    if (error.code === "user_already_exists" || error.code === "email_exists" || /already registered/i.test(error.message)) {
+    // The email already has an account: no second registration.
+    if (error.code === "email_exists" || error.code === "user_already_exists" || /already (been )?registered/i.test(error.message)) {
       return { error: "errEmailTaken" };
     }
+    if (error.code === "weak_password") return { error: "errInvalidFields" };
+    console.error("[register] createUser failed", error.status, error.code ?? error.message);
     return { error: "errSignupFailed" };
   }
-  // With email confirmation on, Supabase hides duplicates by returning a user with no identities.
-  if (data.user && (data.user.identities?.length ?? 0) === 0) return { error: "errEmailTaken" };
 
-  // Email confirmation is on: no session yet. The profile + coach request were created by the
-  // trigger from the metadata above; the user must open the link we e-mailed before logging in.
-  if (!data.session) return { confirmEmail: parsed.data.email };
-
-  // Signed in immediately (confirmation off): fallback update for databases without migration 0046.
-  if (data.user) {
-    const { error: profErr } = await supabase
-      .from("profiles")
-      .update({
-        first_name_ar: parsed.data.firstName,
-        last_name_ar: parsed.data.lastName,
-        display_name: `${parsed.data.firstName} ${parsed.data.lastName}`,
-        phone: parsed.data.phone,
-        registration_type: parsed.data.registrationType,
-        primary_coach_id: coachId,
-        // everyone registers as athlete; coach/judge via role request approved by admin
-      })
-      .eq("id", data.user.id);
-    if (profErr) console.error("[register] profile update failed", profErr.code, profErr.message);
-
-    // If a coach was chosen and the trigger did not already create the pending link.
-    const { data: existingLink } = coachId
-      ? await supabase
-          .from("coach_athletes")
-          .select("athlete_id")
-          .eq("athlete_id", data.user.id)
-          .eq("coach_id", coachId)
-          .maybeSingle()
-      : { data: null };
-    if (coachId && !existingLink) {
-      const { error: linkErr } = await supabase.from("coach_athletes").insert({
-        coach_id: coachId,
-        athlete_id: data.user.id,
-        status: "pending",
-        is_current: false,
-      });
-      if (linkErr) console.error("[register] coach link insert failed", linkErr.code, linkErr.message);
-    }
+  const supabase = await createClient();
+  const { error: signInErr } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email,
+    password: parsed.data.password,
+  });
+  if (signInErr) {
+    // Account exists but the automatic sign-in failed: ask the user to log in manually.
+    console.error("[register] auto sign-in failed", signInErr.status, signInErr.code ?? signInErr.message);
+    return { error: "errSignupLoginFailed" };
   }
 
   // Athletes are active immediately; their dashboard unlocks after a coach approves them.

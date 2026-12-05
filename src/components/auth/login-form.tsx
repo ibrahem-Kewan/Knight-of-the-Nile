@@ -8,12 +8,11 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Link } from "@/lib/i18n/navigation";
-import { ResendConfirmation } from "@/components/auth/resend-confirmation";
 
 export function LoginForm() {
   const t = useTranslations("auth");
   const [state, action, pending] = useActionState(loginAction, undefined);
-  // Controlled so React 19 does not clear it after a failed submit (also needed by "resend").
+  // Controlled so React 19 does not clear it after a failed submit.
   const [email, setEmail] = useState("");
 
   return (
@@ -42,9 +41,6 @@ export function LoginForm() {
       </div>
       {state?.error && (
         <p className="text-sm text-danger">{t.has(state.error) ? t(state.error as never) : t("errLoginFailed")}</p>
-      )}
-      {state?.error === "errEmailNotConfirmed" && (
-        <ResendConfirmation getEmail={() => email} />
       )}
       <Button type="submit" className="w-full" size="lg" disabled={pending}>
         {t("login")}
