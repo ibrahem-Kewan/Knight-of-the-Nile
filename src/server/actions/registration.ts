@@ -3,14 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth/session";
+import { insertTournamentEntries, tournamentEntryPaths } from "@/lib/tournaments/register";
 
-type Res = { ok?: boolean; error?: string };
+type Res = { ok?: boolean; added?: number; error?: string };
 
-export async function registerToTournament(tournamentId: string, disciplineId: string): Promise<Res> {
+/**
+ * Athlete registers himself: one category + (PR-19) one or more of the tournament's shooting distances.
+ * `distances` is optional for tournaments without distances (backward compatible).
+ */
+export async function registerToTournament(tournamentId: string, disciplineId: string, distances: number[] = []): Promise<Res> {
   const me = await getProfile();
   if (!me) return { error: "auth" };
   if (me.role !== "athlete" || me.status !== "active") return { error: "only-athletes" };
   if (!disciplineId) return { error: "no-discipline" };
+  if (!Array.isArray(distances)) return { error: "invalid" };
 
   const supabase = await createClient();
 
@@ -21,8 +27,8 @@ export async function registerToTournament(tournamentId: string, disciplineId: s
     .single();
   if (!tour) return { error: "closed" };
   const tt = tour as {
-    status: string; audience: string | null; created_by: string | null;
-    deleted_at: string | null; deletion_requested_at: string | null;
+    id: string; status: string; audience: string | null; created_by: string | null;
+    deleted_at: string | null; deletion_requested_at: string | null; shooting_distances?: unknown;
   };
   // Deleted or pending-deletion tournaments accept no new registrations (PR-11).
   if (tt.deleted_at || tt.deletion_requested_at || tt.status !== "registration_open") return { error: "closed" };
@@ -47,17 +53,15 @@ export async function registerToTournament(tournamentId: string, disciplineId: s
     if (!link) return { error: "not-eligible" };
   }
 
-  const { error } = await supabase.from("tournament_registrations").insert({
-    tournament_id: tournamentId,
-    athlete_id: me.id,
-    discipline_id: disciplineId,
-    registered_by: me.id,
-    status: "pending",
+  const res = await insertTournamentEntries(supabase, {
+    tournament: tt,
+    athleteId: me.id,
+    disciplineId,
+    registeredBy: me.id,
+    distances,
   });
-  if (error) {
-    if (error.code === "23505") return { error: "already" };
-    return { error: "failed" };
-  }
-  revalidatePath("/athlete/tournaments");
-  return { ok: true };
+  if (res.error) return { error: res.error };
+
+  for (const p of tournamentEntryPaths()) revalidatePath(p, "page");
+  return { ok: true, added: res.added };
 }

@@ -6,6 +6,7 @@ import { CreateTournamentForm, type BranchOption } from "@/components/tadmin/cre
 import { ContentDeleteButton } from "@/components/shared/content-delete-button";
 import { Badge } from "@/components/ui/badge";
 import { isPendingDeletion } from "@/lib/content/state";
+import { distancesOf } from "@/lib/tournaments/distances";
 
 const statusKey: Record<string, string> = {
   draft: "stDraft", published: "stPublished", registration_open: "stRegOpen",
@@ -91,12 +92,18 @@ export async function TournamentsTable({
                 return { id: s.profile_id, name: p ? personName(p) : "—", isCoach: p?.role === "coach" };
               });
             const notCreator = (c: Person) => c.id !== tr.created_by;
+            const distances = distancesOf(tr.shooting_distances);
             const branch = tr.branch_id ? branchName.get(tr.branch_id) : null;
             return (
               <tr key={tr.id} className="border-t border-border align-top">
                 <td className="p-3 font-medium">
                   {title}
                   {branch && <div className="text-xs font-normal text-muted-foreground">{t("branchLabel", { name: branch })}</div>}
+                  {distances.length > 0 && (
+                    <div className="text-xs font-normal text-muted-foreground">
+                      {t("distancesLabel", { list: distances.map((m) => t("distanceM", { n: m })).join(locale === "ar" ? "، " : ", ") })}
+                    </div>
+                  )}
                   {pendingDelete && (
                     <Badge variant="warning" className="ms-2 align-middle">{tm("pendingDeletion")}</Badge>
                   )}

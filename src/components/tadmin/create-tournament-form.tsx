@@ -9,6 +9,8 @@ import { errorLabel } from "@/lib/i18n/labels";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FormDialog } from "@/components/shared/form-dialog";
+import { DistancePicker } from "@/components/tadmin/distance-picker";
+import { distancesOf } from "@/lib/tournaments/distances";
 import { Pencil, Plus } from "lucide-react";
 
 type Sport = { id: string; name_ar: string; name_en: string };
@@ -31,6 +33,10 @@ export type TournamentInitial = {
   registration_end: string | null;
   fees: number | string | null;
   branch_id?: string | null;
+  /** Offered shooting distances in metres (0049). */
+  shooting_distances?: number[] | null;
+  /** Extra fee for every distance after the first (0051, PR-19). */
+  distance_extra_fee?: number | string | null;
 };
 
 const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : "");
@@ -151,6 +157,7 @@ export function CreateTournamentForm({
             </select>
           </div>
         )}
+        <DistancePicker idPrefix={fid("d")} defaultValue={distancesOf(initial?.shooting_distances)} />
         <div className="space-y-1.5">
           <Label htmlFor={fid("venue")}>{t("venue")}</Label>
           <Input id={fid("venue")} name="venue" defaultValue={initial?.venue ?? ""} />
@@ -174,6 +181,19 @@ export function CreateTournamentForm({
         <div className="space-y-1.5">
           <Label htmlFor={fid("fees")}>{t("fees")}</Label>
           <Input id={fid("fees")} name="fees" type="number" min="0" defaultValue={initial ? Number(initial.fees ?? 0) : "0"} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={fid("distance_extra_fee")}>{t("extraFee")}</Label>
+          <Input
+            id={fid("distance_extra_fee")}
+            name="distance_extra_fee"
+            type="number"
+            min="0"
+            step="any"
+            aria-describedby={fid("distance_extra_fee-hint")}
+            defaultValue={initial ? Number(initial.distance_extra_fee ?? 0) : "0"}
+          />
+          <p id={fid("distance_extra_fee-hint")} className="text-xs text-muted-foreground">{t("extraFeeHint")}</p>
         </div>
       </div>
       {isEdit && <p className="mt-3 text-xs text-muted-foreground">{tm("auditNote")}</p>}

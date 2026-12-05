@@ -6,6 +6,7 @@ import { writeErrorCode } from "@/lib/db/write-error";
 import { requireRole } from "@/lib/auth/session";
 import { CREATOR_ROLES, canManageContent } from "@/lib/auth/permissions";
 import type { Role } from "@/config/roles";
+import { parseDistances } from "@/lib/tournaments/distances";
 
 type Res = { ok?: boolean; error?: string };
 
@@ -54,6 +55,12 @@ async function validBranch(coachId: string, branchId: string): Promise<boolean> 
 function writeError(error: { code?: string; message: string }): string {
   console.error("[tournaments]", error.message);
   if (error.message.includes("tournament_branch_invalid")) return "errBranchInvalid";
+  // A distance that already has registrations cannot be removed (trigger 0051).
+  if (error.message.includes("distance_in_use")) return "errDistanceInUse";
+  // Column missing on the live DB: migration 0049 not applied yet.
+  // (PGRST204 = unknown column in PostgREST cache, 42703 = undefined column in Postgres.)
+  if (error.code === "PGRST204" || error.code === "42703") return "errDbOutdated";
+  if (error.code === "23514") return "invalid";
   return "failed";
 }
 
@@ -108,6 +115,10 @@ function readFields(formData: FormData) {
     registration_end: str("registration_end"),
     max_participants: num("max_participants"),
     fees: num("fees") ?? 0,
+    // Extra fee for every distance after the first (0051, PR-19).
+    extraFee: num("distance_extra_fee") ?? 0,
+    // Shooting distances (0049): several allowed; null = a value outside the allowed list.
+    distances: parseDistances(formData.getAll("shooting_distances")),
   };
 }
 
@@ -121,6 +132,10 @@ export async function updateTournament(id: string, formData: FormData): Promise<
   const f = readFields(formData);
   if (!f.titleAr || !f.sportId) return { error: "missing" };
   if (f.fees < 0 || (f.max_participants !== null && f.max_participants < 1)) return { error: "invalid" };
+  if (f.distances === null) return { error: "invalid" };
+  if (!Number.isFinite(f.extraFee) || f.extraFee < 0) return { error: "invalid" };
+  // Sent once the column exists (0051) or when a value is set, so editing keeps working before 0051.
+  const extraFeePatch = "distance_extra_fee" in ctx || f.extraFee > 0 ? { distance_extra_fee: f.extraFee } : {};
 
   // Coach tournaments: branch-local (PR-12). The branch field is only sent by the coach's own form;
   // an admin editing it leaves the branch as it is.
@@ -146,6 +161,8 @@ export async function updateTournament(id: string, formData: FormData): Promise<
       registration_end: f.registration_end,
       max_participants: f.max_participants,
       fees: f.fees,
+      shooting_distances: f.distances,
+      ...extraFeePatch,
     })
     .eq("id", id)
     .select("id");
@@ -175,6 +192,10 @@ export async function createTournament(formData: FormData): Promise<Res> {
   const sportId = String(formData.get("sport_id") || "");
   const disciplineId = String(formData.get("discipline_id") || "");
   if (!titleAr || !sportId) return { error: "missing" };
+  const distances = parseDistances(formData.getAll("shooting_distances"));
+  if (distances === null) return { error: "invalid" };
+  const extraFee = Number(formData.get("distance_extra_fee") || 0);
+  if (!Number.isFinite(extraFee) || extraFee < 0) return { error: "invalid" };
 
   const num = (k: string) => {
     const v = formData.get(k);
@@ -207,6 +228,10 @@ export async function createTournament(formData: FormData): Promise<Res> {
       registration_end: str("registration_end"),
       max_participants: num("max_participants"),
       fees: num("fees") ?? 0,
+      // Only sent when chosen, so creating still works before migration 0049 is applied.
+      ...(distances.length ? { shooting_distances: distances } : {}),
+      // Only sent when set, so creating still works before migration 0051 is applied.
+      ...(extraFee > 0 ? { distance_extra_fee: extraFee } : {}),
       audience,
       status: "draft",
       created_by: me.id,

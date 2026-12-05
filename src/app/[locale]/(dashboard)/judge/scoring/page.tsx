@@ -7,6 +7,8 @@ export default async function ScoringPage() {
   const me = await requireRole(["judge", "super_admin", "admin"]);
   const locale = await getLocale();
   const t = await getTranslations("scoring");
+  const td = await getTranslations("tadmin");
+  const distLabel = (m: unknown) => (m == null ? null : td("distanceM", { n: Number(m) }));
   const supabase = await createClient();
 
   // tournaments where this judge is staff (admins see all non-draft)
@@ -40,7 +42,8 @@ export default async function ScoringPage() {
   const { data: regs } = ids.length
     ? await supabase
         .from("tournament_registrations")
-        .select("id, tournament_id, status, profiles!tournament_registrations_athlete_id_fkey(display_name, first_name_ar, last_name_ar), disciplines(name_ar, name_en)")
+        // `*` so the page works before 0051 adds distance_m (PR-19).
+        .select("*, profiles!tournament_registrations_athlete_id_fkey(display_name, first_name_ar, last_name_ar), disciplines(name_ar, name_en)")
         .in("tournament_id", ids)
         .neq("status", "rejected")
     : { data: [] as any[] };
@@ -68,6 +71,7 @@ export default async function ScoringPage() {
                     <tr>
                       <th className="p-3 text-start">{t("athlete")}</th>
                       <th className="p-3 text-start">{t("discipline")}</th>
+                      <th className="p-3 text-start">{t("distance")}</th>
                       <th className="p-3 text-start">{t("points")}</th>
                       <th className="p-3 text-start"></th>
                     </tr>
@@ -82,6 +86,7 @@ export default async function ScoringPage() {
                           registrationId={r.id}
                           athlete={name}
                           discipline={locale === "ar" ? r.disciplines?.name_ar : r.disciplines?.name_en}
+                          distance={distLabel(r.distance_m)}
                           initialPoints={res?.total_points ?? null}
                           finalized={res?.status === "final"}
                         />

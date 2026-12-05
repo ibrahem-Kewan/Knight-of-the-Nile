@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth, requireRole } from "@/lib/auth/session";
+import { tournamentDue } from "@/lib/payments/tournament-due";
 
 type Res = { ok?: boolean; error?: string };
 
@@ -17,16 +18,34 @@ export async function submitInstapayPayment(input: {
   if (!input.externalRef?.trim()) return { error: "no-ref" };
 
   const supabase = await createClient();
+
+  // Tournament amounts are computed on the server (base + extra per distance, PR-19) — the amount the
+  // browser sends is ignored. The DB trigger (0051) enforces the same and keeps the breakdown.
+  let amount = Number(input.amount) || 0;
+  let currency: string | undefined;
+  if (input.context === "tournament") {
+    const due = await tournamentDue(supabase, input.refId);
+    if (!due) return { error: "not-found" };
+    if (due.due <= 0) return { error: "errNothingDue" };
+    amount = due.due;
+    currency = due.currency;
+  }
+
   const { error } = await supabase.from("payments").insert({
     payer_id: me.id,
     provider: "instapay",
     status: "pending",
-    amount: input.amount || 0,
+    amount,
+    ...(currency ? { currency } : {}),
     context: input.context,
     ref_id: input.refId || null,
     external_ref: input.externalRef.trim(),
   });
-  if (error) { console.error("[payments]", error.message); return { error: "failed" }; }
+  if (error) {
+    if (error.message?.includes("payment_nothing_due")) return { error: "errNothingDue" };
+    console.error("[payments]", error.message);
+    return { error: "failed" };
+  }
   return { ok: true };
 }
 

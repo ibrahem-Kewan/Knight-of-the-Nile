@@ -9,6 +9,8 @@ export default async function CoachScoringPage() {
   const me = await requireRole(["coach"]);
   const locale = await getLocale();
   const t = await getTranslations("scoring");
+  const td = await getTranslations("tadmin");
+  const distLabel = (m: unknown) => (m == null ? null : td("distanceM", { n: Number(m) }));
   const supabase = await createClient();
 
   // PR-12: the coach judges only tournaments where he is judging staff (his own branch-local
@@ -23,7 +25,8 @@ export default async function CoachScoringPage() {
   const { data: regs, error } = judgedIds.length
     ? await supabase
         .from("tournament_registrations")
-        .select("id, tournament_id, athlete_id, profiles!tournament_registrations_athlete_id_fkey(display_name, first_name_ar, last_name_ar), disciplines(name_ar, name_en), tournaments(title_ar, title_en, status, deleted_at)")
+        // `*` so the page works before 0051 adds distance_m (PR-19).
+        .select("*, profiles!tournament_registrations_athlete_id_fkey(display_name, first_name_ar, last_name_ar), disciplines(name_ar, name_en), tournaments(title_ar, title_en, status, deleted_at)")
         .in("tournament_id", judgedIds)
         .neq("status", "rejected")
     : { data: [] as any[], error: null };
@@ -64,6 +67,7 @@ export default async function CoachScoringPage() {
                   <tr>
                     <th className="p-3 text-start">{t("athlete")}</th>
                     <th className="p-3 text-start">{t("discipline")}</th>
+                    <th className="p-3 text-start">{t("distance")}</th>
                     <th className="p-3 text-start">{t("points")}</th>
                     <th className="p-3 text-start"></th>
                   </tr>
@@ -78,6 +82,7 @@ export default async function CoachScoringPage() {
                         registrationId={r.id}
                         athlete={name}
                         discipline={locale === "ar" ? r.disciplines?.name_ar : r.disciplines?.name_en}
+                        distance={distLabel(r.distance_m)}
                         initialPoints={res?.total_points ?? null}
                         finalized={res?.status === "final"}
                       />

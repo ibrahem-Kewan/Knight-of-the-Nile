@@ -9,9 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Check } from "lucide-react";
 
 export function ScoreRow({
-  registrationId, athlete, discipline, initialPoints, finalized,
+  registrationId, athlete, discipline, distance, initialPoints, finalized,
 }: {
-  registrationId: string; athlete: string; discipline: string; initialPoints: number | null; finalized: boolean;
+  registrationId: string; athlete: string; discipline: string;
+  /** Shooting distance label (PR-19); one row — and one result — per distance. */
+  distance?: string | null;
+  initialPoints: number | null; finalized: boolean;
 }) {
   const t = useTranslations("scoring");
   const [points, setPoints] = useState(initialPoints != null ? String(initialPoints) : "");
@@ -23,6 +26,7 @@ export function ScoreRow({
     <tr className="border-t border-border">
       <td className="p-3 font-medium">{athlete}</td>
       <td className="p-3 text-muted-foreground">{discipline}</td>
+      <td className="p-3 whitespace-nowrap">{distance ?? "—"}</td>
       <td className="p-3">
         <Input
           type="number"

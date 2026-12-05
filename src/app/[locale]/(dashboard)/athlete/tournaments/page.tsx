@@ -11,11 +11,13 @@ export default async function MyTournamentsPage() {
   const me = await requireRole(["athlete"]);
   const locale = await getLocale();
   const t = await getTranslations("treg");
+  const td = await getTranslations("tadmin");
   const supabase = await createClient();
 
   const { data: regs } = await supabase
     .from("tournament_registrations")
-    .select("id, status, tournaments(title_ar, title_en, slug, status), disciplines(name_ar, name_en)")
+    // `*` so the page works before 0051 adds distance_m (PR-19).
+    .select("*, tournaments(title_ar, title_en, slug, status), disciplines(name_ar, name_en)")
     .eq("athlete_id", me.id)
     .order("created_at", { ascending: false });
 
@@ -39,6 +41,7 @@ export default async function MyTournamentsPage() {
               <tr>
                 <th className="p-3 text-start">{t("myTournaments")}</th>
                 <th className="p-3 text-start">{t("chooseDiscipline")}</th>
+                <th className="p-3 text-start">{t("distanceCol")}</th>
                 <th className="p-3 text-start">{t("regStatus")}</th>
                 <th className="p-3 text-start">{t("points")}</th>
                 <th className="p-3 text-start">{t("rank")}</th>
@@ -51,6 +54,7 @@ export default async function MyTournamentsPage() {
                   <tr key={r.id} className="border-t border-border">
                     <td className="p-3 font-medium">{locale === "ar" ? r.tournaments?.title_ar : r.tournaments?.title_en ?? r.tournaments?.title_ar}</td>
                     <td className="p-3 text-muted-foreground">{locale === "ar" ? r.disciplines?.name_ar : r.disciplines?.name_en}</td>
+                    <td className="p-3 whitespace-nowrap">{r.distance_m != null ? td("distanceM", { n: Number(r.distance_m) }) : "—"}</td>
                     <td className="p-3"><Badge variant="secondary">{t(regStatusKey[r.status] ?? r.status)}</Badge></td>
                     <td className="p-3">{res?.total_points ?? "—"}</td>
                     <td className="p-3">{res?.rank_in_discipline ? `#${res.rank_in_discipline}` : "—"}{res?.medal ? ` · ${res.medal}` : ""}</td>

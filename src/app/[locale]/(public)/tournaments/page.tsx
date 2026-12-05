@@ -5,6 +5,7 @@ import { Link } from "@/lib/i18n/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Trophy } from "lucide-react";
+import { distancesOf } from "@/lib/tournaments/distances";
 
 const statusKey: Record<string, string> = {
   registration_open: "stRegOpen",
@@ -52,6 +53,9 @@ export default async function TournamentsPage() {
                   {t.venue && <p>{t.venue}</p>}
                   {t.start_date && (
                     <p>{new Date(t.start_date).toLocaleDateString(locale)}</p>
+                  )}
+                  {distancesOf(t.shooting_distances).length > 0 && (
+                    <p>{distancesOf(t.shooting_distances).map((m) => tt("distanceM", { n: m })).join(locale === "ar" ? "، " : ", ")}</p>
                   )}
                 </CardContent>
               </Card>

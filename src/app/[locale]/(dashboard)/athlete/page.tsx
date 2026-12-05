@@ -9,10 +9,12 @@ export default async function AthleteOverview() {
   const t = await getTranslations("dash");
   const supabase = await createClient();
 
-  const { count: regs } = await supabase
+  // One registration row per distance (PR-19) → count tournaments, not rows.
+  const { data: regRows } = await supabase
     .from("tournament_registrations")
-    .select("id", { count: "exact", head: true })
+    .select("tournament_id")
     .eq("athlete_id", profile.id);
+  const regs = new Set(((regRows ?? []) as { tournament_id: string }[]).map((r) => r.tournament_id)).size;
 
   const { count: certs } = await supabase
     .from("certificates")

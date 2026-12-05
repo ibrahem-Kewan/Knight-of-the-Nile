@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { writeErrorCode } from "@/lib/db/write-error";
 import { requireRole } from "@/lib/auth/session";
+import { insertTournamentEntries, tournamentEntryPaths } from "@/lib/tournaments/register";
 
 type Res = { ok?: boolean; error?: string };
 
@@ -52,13 +53,16 @@ export async function rejectAthleteLink(linkId: string): Promise<Res> {
   return { ok: true };
 }
 
+/** Coach registers one of his athletes: one category + (PR-19) one or more shooting distances. */
 export async function coachRegisterAthlete(
   athleteId: string,
   tournamentId: string,
   disciplineId: string,
+  distances: number[] = [],
 ): Promise<Res> {
   const me = await requireRole(["coach"]);
   if (!athleteId || !tournamentId || !disciplineId) return { error: "missing" };
+  if (!Array.isArray(distances)) return { error: "invalid" };
   const supabase = await createClient();
 
   // ensure athlete belongs to this coach
@@ -88,17 +92,16 @@ export async function coachRegisterAthlete(
     if (!inBranch) return { error: "not-branch-athlete" };
   }
 
-  const { error } = await supabase.from("tournament_registrations").insert({
-    tournament_id: tournamentId,
-    athlete_id: athleteId,
-    discipline_id: disciplineId,
-    registered_by: me.id,
-    status: "pending",
+  const res = await insertTournamentEntries(supabase, {
+    tournament: { ...(tour as { id: string; shooting_distances?: unknown }), id: tournamentId },
+    athleteId,
+    disciplineId,
+    registeredBy: me.id,
+    distances,
   });
-  if (error) {
-    if (error.code === "23505") return { error: "already" };
-    return { error: "failed" };
-  }
+  if (res.error) return { error: res.error };
+
   revalidatePath("/coach/register");
+  for (const p of tournamentEntryPaths()) revalidatePath(p, "page");
   return { ok: true };
 }

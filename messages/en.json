@@ -423,7 +423,9 @@
         "distances": "Shooting distance",
         "distancesHint": "You can pick more than one distance for the same tournament.",
         "distanceM": "{n} m",
-        "distancesLabel": "Distance: {list}"
+        "distancesLabel": "Distance: {list}",
+        "extraFee": "Extra fee per distance",
+        "extraFeeHint": "Added for every distance after the first one an athlete picks."
     },
     "treg": {
         "register": "Register for tournament",
@@ -443,7 +445,14 @@
         "pending": "Pending",
         "approved": "Approved",
         "rejected": "Rejected",
-        "closed": "Registration closed"
+        "closed": "Registration closed",
+        "distances": "Distances",
+        "distancesHint": "Pick one or more distances; each distance gets its own result.",
+        "registeredTag": "Registered",
+        "total": "Your total entry fees",
+        "feeBreakdown": "{base} + {extra} × {n} extra distance(s)",
+        "pickDistance": "Pick at least one shooting distance.",
+        "distanceCol": "Distance"
     },
     "dash": {
         "coachTitle": "Coach dashboard",
@@ -520,7 +529,13 @@
         "pay": "Pay subscription via InstaPay",
         "submitted": "Payment request received.",
         "submittedNote": "An admin will review the transfer and activate your subscription.",
-        "error": "Could not submit, please try again."
+        "error": "Could not submit, please try again.",
+        "baseFee": "Base fee",
+        "extraFees": "Extra distances ({n} × {fee})",
+        "total": "Total",
+        "alreadyDeclared": "Paid or under review",
+        "dueNow": "Due now",
+        "nothingDue": "You have nothing to pay for this tournament right now."
     },
     "payadmin": {
         "title": "Payments",
@@ -676,7 +691,8 @@
         "errForbidden": "You are not allowed to approve this result",
         "errGeneric": "Could not save the change, please try again.",
         "coachJudgeNote": "You judge the tournaments where you are a judge: your branches' local tournaments, or ones another coach added you to.",
-        "coachNoJudging": "You are not a judge in any tournament yet. Create a local tournament for your branch to judge it."
+        "coachNoJudging": "You are not a judge in any tournament yet. Create a local tournament for your branch to judge it.",
+        "distance": "Distance"
     },
     "enums": {
         "status": {
@@ -803,7 +819,12 @@
         "errDbOutdated": "This feature needs a database update first — please contact the administration.",
         "locked": "This item has a pending deletion request and can't be changed right now.",
         "errSpecialtyRequired": "Pick at least one specialty",
-        "errSpecialtyInvalid": "Invalid specialty selection (\"Comprehensive\" cannot be combined with others)"
+        "errSpecialtyInvalid": "Invalid specialty selection (\"Comprehensive\" cannot be combined with others)",
+        "errDistanceRequired": "Pick at least one shooting distance.",
+        "errDistanceInvalid": "This shooting distance is not offered in this tournament.",
+        "errTournamentFull": "This tournament has reached its maximum number of participants.",
+        "errDistanceInUse": "A distance that already has registrations cannot be removed.",
+        "errNothingDue": "You have nothing to pay for this tournament right now."
     },
     "table": {
         "name": "Name",
@@ -823,7 +844,8 @@
         "points": "Points",
         "tournament": "Tournament",
         "discipline": "Discipline",
-        "rank": "Rank"
+        "rank": "Rank",
+        "distance": "Distance"
     },
     "dashNav": {
         "overview": "Overview",
@@ -919,7 +941,9 @@
             "success": "Athlete registered.",
             "already": "Already registered.",
             "failed": "Could not register.",
-            "submit": "Register athlete"
+            "submit": "Register athlete",
+            "distances": "Distances",
+            "distancesHint": "Pick one or more distances; each distance gets its own result."
         },
         "coachResults": {
             "title": "My athletes' results",
@@ -930,7 +954,9 @@
             "empty": "No open disputes."
         },
         "publicRankings": {
-            "empty": "No rankings yet."
+            "empty": "No rankings yet.",
+            "overall": "Overall",
+            "filterLabel": "Distance"
         },
         "publicNews": {
             "empty": "No posts yet."
@@ -941,7 +967,8 @@
             "max": "Max participants",
             "fees": "Fees",
             "free": "Free",
-            "distances": "Shooting distance"
+            "distances": "Shooting distance",
+            "extraFee": "Fee per extra distance"
         },
         "adminCourses": {
             "title": "Courses management",
